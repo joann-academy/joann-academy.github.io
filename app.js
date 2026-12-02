@@ -73,6 +73,7 @@ function detail(item) {
   if (location.hash !== route) location.hash = route;
 }
 function renderPage() {
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
   const hash = location.hash;
   const item = hash.startsWith('#course-') ? product(hash.slice(8)) : null;
   const page = el('course-page');
@@ -89,8 +90,8 @@ function renderPage() {
     const sections = [...document.querySelectorAll('[data-view]')];
     if (!sections.some(section=>section.dataset.view === view)) view = 'home';
     for (const section of sections) section.hidden = section.dataset.view !== view;
-    el('subnav').hidden = !group;
-    el('subnav').innerHTML = group ? `<nav class="wrap" aria-label="${group[0]} 소메뉴">${group[2].map(([label,key])=>navLink(label,key,route)).join('')}</nav>` : '';
+    el('subnav').hidden = !group || view === 'practice';
+    el('subnav').innerHTML = group ? `<nav class="wrap" aria-label="${group[0]} 소메뉴">${group[2].map(([label,key])=>navLink(label,key,route,true)).join('')}</nav>` : '';
     if (filter) {
       grammarOnly = route === 'grammar';
       el('courses').querySelector('h2').textContent = filter[2];
@@ -219,12 +220,21 @@ const letter = `<p>안녕하세요? 조앤 영어학원 원장 조앤입니다.<
 <p>‘영어 공부를 하는데 문법을 꼭 해야 하나’, ‘우리나라가 문법에 쏟은 시간과 비용을 회화에 썼더라면 모든 국민이 영어를 잘했을 텐데’라는 시선에서 자유롭지 못한 것도 사실입니다. 하지만 한국의 교육 환경과 시험 제도의 틀 안에서 피할 수 없는 과정인 만큼, 문법 공부를 하면서 영어 문장의 기본 원리를 익히고 그것을 말과 글로 자유롭게 활용하는 응용력도 함께 기르시길 권해드립니다. 지금은 마음만 먹으면 뛰어난 학습 도구를 활용해 얼마든지 영어 실력을 키울 수 있는 좋은 시대입니다. 어제보다 더 나은 오늘의 나, 더 높은 영어 실력과 각자의 꿈과 비전을 향해 힘차게 나아가시는 여러분이 되시길 진심으로 기대합니다.</p>
 <p>이제는 AI 열풍으로 외국어를 몰라도 소통이 가능하고, 어디를 가더라도 두렵지 않은 시대가 되었습니다. 하지만 세계 공용어인 영어를 유창하게 구사한다면, 아니 유창한 수준까지는 아니더라도 영어를 직접 읽고 이해할 수 있는 힘만 갖추더라도 훨씬 더 넓고 깊은 세상을 경험하실 수 있으며 그 경험은 분명 특별할 것입니다.</p>
 <p>여러분의 영어에 든든한 날개를 달아드리고 싶습니다. 부디 준비해 드린 강의를 잘 활용하셔서 배움의 즐거움을 만끽하는 소중한 시간이 되시길 바랍니다.</p><p>조앤 드림</p>`;
-function navLink(label,key,route) {
-  return `<a href="#${key}"${key === route ? ' aria-current="page"' : ''}>${label}</a>`;
+const menuIcons = {
+  courses:'📚', grammar:'✏️', 'toeic-600':'🌱', 'toeic-700':'📘', 'toeic-800':'🎯', 'toeic-900':'🏅', 'toeic-950':'🏆',
+  lc:'🎧', rc:'📖', special:'📝', packages:'🎁',
+  roadmap:'🗺️', diagnosis:'🧭', practice:'🧩', 'practice-lc':'🎧', 'practice-rc':'📖', 'practice-voca':'🔤',
+  'test-format':'📋', planner:'📅', vocab:'🔤', exam:'🗓️', about:'🏫', letter:'💬', coach:'🤝',
+  guide:'🧾', faq:'❓', classroom:'💻'
+};
+function navLink(label,key,route,showIcon = false) {
+  const symbol = menuIcons[key] || '📦';
+  const icon = showIcon ? `<span class="menu-icon" aria-hidden="true">${symbol}</span>` : '';
+  return `<a href="#${key}"${key === route ? ' aria-current="page"' : ''}>${icon}<span>${label}</span></a>`;
 }
 function updateNavigation(route, group) {
   el('main-nav').innerHTML = navGroups.map(([label,key,links]) =>
-    `<details class="nav-group"><summary${group?.[1] === key ? ' class="active"' : ''}>${label}</summary><div class="nav-drop">${links.map(([name,path])=>navLink(name,path,route)).join('')}</div></details>`).join('');
+    `<details class="nav-group"><summary${group?.[1] === key ? ' class="active"' : ''}>${label}</summary><div class="nav-drop">${links.map(([name,path])=>navLink(name,path,route,true)).join('')}</div></details>`).join('');
   el('main-nav').classList.remove('nav-open');
   el('menu-toggle').setAttribute('aria-expanded','false');
 }
@@ -255,12 +265,71 @@ const roadmap = [
   ['시험 전 정밀 점검','제한 시간 안에 풀고, 마지막 몇 문제에서 실수하는 원인을 시간·어휘·근거로 분류하세요.']
 ];
 el('roadmap-grid').innerHTML = roadmap.map(([title,copy],index)=>`<article class="route-card"><span class="course-tag">${tiers[index]}</span><div><h3>${title}</h3><p>${copy}</p></div><a class="button light" href="#toeic-${parseInt(tiers[index],10)}">강의 보기</a></article>`).join('');
-function renderPractice(route) {
-  const practiceTypes = [['practice-lc','LC','듣기'],['practice-rc','RC','읽기'],['practice-voca','특강','어휘']];
-  el('practice-grid').innerHTML = practiceTypes.filter(([key])=>route === 'practice' || route === key).map(([,type,label]) =>
-    `<article class="practice-card"><h3>${label} 예제</h3><p>${type === 'LC' ? '영어 음성과 대본으로 연습할 수 있습니다.' : '목표 점수별 예제와 정답 해설을 볼 수 있습니다.'}</p><div class="practice-buttons">${tiers.map((tier,index)=>`<button class="button light" data-sample="${courses.find(course=>course.type===type && course.level===index).id}">${tier} 문제 풀기</button>`).join('')}</div></article>`
-  ).join('');
+const practiceAreas = [
+  {route:'practice-lc',type:'LC', title:'LC 듣기', english:'LISTENING', label:'질문·응답과 상황 이해', intro:'짧은 질문에서 대화 속 조건까지, 음성을 듣고 핵심 정보를 찾아보세요.', tips:['첫 문장에서 상황을 파악하세요.','답을 고른 뒤 대본에서 근거를 확인하세요.']},
+  {route:'practice-rc',type:'RC', title:'RC 읽기', english:'READING', label:'문장 구조와 독해', intro:'빈칸 앞뒤의 구조와 지문 속 단서를 살펴보고 답의 근거를 찾아보세요.', tips:['빈칸 문제는 필요한 품사를 먼저 판단하세요.','독해 문제는 선택지의 조건을 지문과 대조하세요.']},
+  {route:'practice-voca',type:'특강', title:'토익 어휘', english:'VOCABULARY', label:'업무 영어와 표현', intro:'일정 변경, 재고, 계약 등 토익에서 만나는 표현을 문맥 속에서 익혀 보세요.', tips:['단어를 앞뒤 표현과 묶어 읽어보세요.','해설을 본 뒤 같은 표현으로 문장을 만들어 보세요.']}
+];
+const practicePage = el('practice-page');
+let activePractice;
+let practiceLevel = 0;
+const practiceAnswers = new Map();
+function practiceIllustration(type) {
+  const listening = type === 'LC';
+  const reading = type === 'RC';
+  return `<div class="study-art ${listening ? 'study-wave' : reading ? 'study-lines' : 'study-words'}" aria-hidden="true">${listening
+    ? '<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>'
+    : reading ? '<i></i><i></i><i></i><i></i><i></i>' : '<span>offer</span><span>confirm</span><span>schedule</span>'}</div>`;
 }
+function renderPractice(route) {
+  activePractice = practiceAreas.find(area=>area.route === route);
+  practiceLevel = 0;
+  const routes = [['무료 연습 전체','practice'],...practiceAreas.map(area=>[area.title,area.route])];
+  const title = activePractice?.title || '토익 무료 연습';
+  const intro = activePractice?.intro || '듣기, 읽기, 어휘 중 연습할 영역을 고르고 600+부터 950+까지 내 목표에 맞는 문제를 풀어보세요.';
+  const tabs = routes.map(([label,key])=>navLink(label,key,route,true)).join('');
+  const art = activePractice ? practiceIllustration(activePractice.type)
+    : `<div class="practice-stack" aria-hidden="true"><div><span>LC</span>${practiceIllustration('LC')}</div><div><span>RC</span>${practiceIllustration('RC')}</div><div><span>WORD</span>${practiceIllustration('특강')}</div></div>`;
+  const content = activePractice
+    ? `<div class="wrap training-layout"><div><div class="training-levels" role="group" aria-label="목표 점수 선택">${tiers.map((tier,index)=>`<button type="button" data-practice-level="${index}" aria-pressed="${index===0}">${tier}<small>${levelNames[index]}</small></button>`).join('')}</div><div id="practice-question"></div></div><aside class="training-aside"><h2>풀이 팁</h2><ol>${activePractice.tips.map(tip=>`<li>${tip}</li>`).join('')}</ol><a class="text-link" href="#${activePractice.type === '특강' ? 'vocab' : 'test-format'}">${activePractice.type === '특강' ? '상황별 핵심 어휘 보기' : '토익 파트별 공부법 보기'}</a></aside></div>`
+    : `<div class="wrap training-index"><div class="training-heading"><h2>어떤 영역을 연습할까요?</h2><p>각 영역에서 목표 점수별 문제 5개와 해설을 볼 수 있습니다.</p></div><div class="training-cards">${practiceAreas.map(area=>`<a class="training-card" href="#${area.route}" data-study="${area.route}"><div class="training-cover"><span>${area.english}</span>${practiceIllustration(area.type)}</div><div class="training-card-copy"><h3>${area.title}</h3><p>${area.label}</p><span class="training-cta">문제 풀기</span></div></a>`).join('')}</div></div>`;
+  practicePage.innerHTML = `<div class="practice-hero" data-study="${route}"><div class="wrap practice-hero-inner"><div><p class="eyebrow">JOANN ENGLISH · FREE PRACTICE</p><h1 id="practice-title">${title}</h1><p>${intro}</p></div>${art}</div></div><div class="practice-nav"><nav class="wrap" aria-label="무료 연습 메뉴">${tabs}</nav></div>${content}`;
+  if (activePractice) renderPracticeQuestion();
+}
+function renderPracticeQuestion(focus = false) {
+  const [prompt, choices, correct, explanation] = samples[activePractice.type][practiceLevel];
+  const key = activePractice.route + ':' + practiceLevel;
+  const answer = practiceAnswers.get(key);
+  const answered = answer !== undefined;
+  const listening = activePractice.type === 'LC';
+  const course = courses.find(item=>item.type===activePractice.type && item.level===practiceLevel);
+  const next = practiceLevel + 1;
+  const feedback = answered ? `<div class="training-feedback" id="practice-feedback" tabindex="-1" data-correct="${answer===correct}"><strong>${answer===correct ? '정답입니다' : '정답은 ' + String.fromCharCode(65+correct) + '입니다'}</strong><p>${explanation}</p></div>` : '';
+  const media = listening ? `<div class="training-audio"><button type="button" class="button light" data-listen="${course.id}">음성 재생</button><details><summary>영어 대본 보기</summary><p lang="en">${prompt}</p></details></div>` : '';
+  el('practice-question').innerHTML = `<article class="training-question"><div class="question-top"><span class="course-tag">${tiers[practiceLevel]} · ${activePractice.label}</span><span>${practiceLevel+1} / ${tiers.length} 문제</span></div><form id="inline-practice"><fieldset${answered ? ' disabled' : ''}><legend id="practice-prompt" tabindex="-1"${listening ? '' : ' lang="en"'}>${listening ? (practiceLevel < 2 ? '음성을 듣고 질문에 알맞은 응답을 고르세요.' : '음성을 듣고 내용과 일치하는 보기를 고르세요.') : prompt}</legend>${choices.map((choice,index)=>`<label class="training-choice"${answered && index === correct ? ' data-answer="correct"' : answered && index === answer ? ' data-answer="incorrect"' : ''}><input type="radio" name="answer" value="${index}" required${answer===index?' checked':''}><span class="choice-letter">${String.fromCharCode(65+index)}</span><span lang="en">${choice}</span></label>`).join('')}</fieldset>${media}${feedback}<div class="training-actions">${answered ? `<button class="button light" type="button" data-practice-reset>다시 풀기</button>${next<tiers.length ? `<button class="button purple" type="button" data-practice-level="${next}">다음 난이도</button>` : '<a class="button purple" href="#practice">다른 영역 연습하기</a>'}` : '<button class="button purple" type="submit">정답 확인</button>'}</div></form></article>`;
+  practicePage.querySelectorAll('.training-levels button').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.practiceLevel)===practiceLevel)));
+  if (focus) el('practice-prompt').focus();
+}
+practicePage.addEventListener('click',event=>{
+  const control = event.target.closest('button');
+  if (!control || !activePractice) return;
+  if (control.dataset.practiceLevel !== undefined) {
+    practiceLevel = Number(control.dataset.practiceLevel);
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    renderPracticeQuestion(!control.closest('.training-levels'));
+  }
+  if (control.dataset.practiceReset !== undefined) {
+    practiceAnswers.delete(activePractice.route + ':' + practiceLevel);
+    renderPracticeQuestion(true);
+  }
+});
+practicePage.addEventListener('submit',event=>{
+  if (event.target.id !== 'inline-practice') return;
+  event.preventDefault();
+  practiceAnswers.set(activePractice.route + ':' + practiceLevel, Number(new FormData(event.target).get('answer')));
+  renderPracticeQuestion();
+  el('practice-feedback').focus();
+});
 const partGuide = [
   ['사진 묘사',6,'사람의 동작과 사물의 위치를 나눠 들으세요.'],
   ['질문·응답',25,'첫 의문사를 잡고 직접 답하지 않는 응답도 복습하세요.'],
@@ -298,6 +367,19 @@ const words = [
   ['주문과 배송',[['invoice','청구서','The invoice lists all delivery charges.'],['out of stock','재고가 없는','This model is currently out of stock.'],['shipment','배송 물품','Your shipment will arrive on Friday.'],['waive','면제하다','We will waive the delivery fee.']]]
 ];
 el('vocab-grid').innerHTML = words.map(([title,entries])=>`<article class="practice-card"><h3>${title}</h3><dl class="word-list">${entries.map(([word,meaning,example])=>`<div><dt>${word}</dt><dd>${meaning}<small>${example}</small></dd></div>`).join('')}</dl></article>`).join('');
+const homeCourses = [
+  ['g1','처음 시작하는 토익 문법'],
+  ['g2','문법 개념을 문제에 적용'],
+  ['c10','빠르게 듣고 핵심 구분'],
+  ['c11','독해 근거와 시간 배분']
+];
+el('home-course-grid').innerHTML = homeCourses.map(([id,summary])=>{
+  const item = product(id);
+  const group = item.start ? '기초영문법' : tiers[item.level] + ' · ' + item.type;
+  return `<a class="home-course" href="#course-${id}"><div class="home-course-art" data-tint="${item.start ? 'foundation' : item.type}"><span>${group}</span><strong>${item.start ? 'RC 0'+(item.start===1?1:2) : item.type}</strong></div><div class="home-course-copy"><h3>${item.title}</h3><p>${summary}</p><div><span>총 ${item.lessons.length}강</span><strong>${won(item.price)}</strong></div></div></a>`;
+}).join('');
+el('home-level-grid').innerHTML = tiers.map((tier,index)=>`<a href="#toeic-${parseInt(tier,10)}"><strong>${tier}</strong><span>${roadmap[index][0]}</span></a>`).join('');
+el('home-pack-grid').innerHTML = [packs[0],packs[2],packs[4]].map(pack=>`<article class="home-package"><span class="course-tag">${tiers[pack.level]} · LC + RC</span><h3>${pack.title}</h3><p>${pack.included.map(course=>course.title).join(' + ')}</p><div><s>${won(pack.original)}</s><strong>${won(pack.price)}</strong></div><a href="#course-${pack.id}" class="button light">패키지 상세</a></article>`).join('');
 el('letter-body').innerHTML = letter;
 render();
 updateCart();
