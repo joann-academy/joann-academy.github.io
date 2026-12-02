@@ -3,6 +3,22 @@ const won = value => value.toLocaleString('ko-KR') + '원';
 const products = [...foundationCourses, ...courses, ...packs];
 const product = id => products.find(item => item.id === id);
 const types = ['전체', 'LC', 'RC', '특강'];
+const navGroups = [
+  ['토익 강의', 'courses', [['전체 강의','courses'],['기초영문법','grammar'],['600+ 입문','toeic-600'],['700+ 기본','toeic-700'],['800+ 중급','toeic-800'],['900+ 고득점','toeic-900'],['950+ 최상위','toeic-950'],['LC 듣기','lc'],['RC 읽기','rc'],['어휘·모의고사','special']]],
+  ['통합 패키지','packages',[['패키지 비교','packages'],...packs.map(pack=>[pack.title,'course-'+pack.id])]],
+  ['학습 지원','roadmap',[['목표 점수별 로드맵','roadmap'],['레벨 진단','diagnosis'],['무료 연습 전체','practice'],['LC 듣기 연습','practice-lc'],['RC 읽기 연습','practice-rc'],['어휘 연습','practice-voca']]],
+  ['학원 소개','about',[['조앤 영어학원','about'],['원장 인사말','letter'],['1:1 코칭','coach']]],
+  ['수강 안내','guide',[['수강 신청 안내','guide'],['자주 묻는 질문','faq'],['내 강의실','classroom']]]
+];
+const courseRoutes = {
+  courses: [-1,'전체','내 목표에 맞는 토익 강의'],
+  grammar: [0,'RC','토익 기초영문법'],
+  lc: [-1,'LC','토익 LC 듣기'],
+  rc: [-1,'RC','토익 RC 읽기'],
+  special: [-1,'특강','토익 어휘·모의고사'],
+  ...Object.fromEntries(tiers.map((tier,index)=>['toeic-'+parseInt(tier,10),[index,'전체',tier+' 목표 강의']]))
+};
+let grammarOnly = false;
 const dialog = el('modal');
 const levelNames = ['입문', '기본', '중급', '고득점', '최상위'];
 let level = -1, type = '전체', limit = 6, toastTimer;
@@ -24,19 +40,16 @@ function message(text) {
 function render() {
   const query = el('search').value.trim().toLowerCase();
   const matches = [...foundationCourses, ...courses].filter(course => (level < 0 || course.level === level)
+    && (!grammarOnly || course.start)
     && (type === '전체' || course.type === type)
     && query.split(/\s+/).every(word => [course.title, course.type, tiers[course.level], ...course.lessons].join(' ').toLowerCase().includes(word)));
   el('levels').innerHTML = ['전체 강의', ...tiers.map((tier, index) => tier + ' ' + levelNames[index])].map((label, index) =>
     `<button data-level="${index - 1}" aria-pressed="${level === index - 1}">${label}</button>`).join('');
   el('types').innerHTML = types.map(label => `<button data-type="${label}" aria-pressed="${type === label}">${label}</button>`).join('');
   el('results').textContent = '강의 ' + matches.length + '개';
-  const foundations = matches.filter(course => course.start);
-  el('foundation-grid').hidden = foundations.length === 0;
-  el('foundation-grid').innerHTML = foundations.map(foundationCard).join('');
-  const regularMatches = matches.filter(course => !course.start);
-  const featured = [courses[0], courses[5], courses[9], courses[10], courses[14], courses[21]];
-  const ordered = level < 0 && type === '전체' && !query ? [...featured, ...regularMatches.filter(course => !featured.includes(course))] : regularMatches;
-  el('course-grid').innerHTML = ordered.slice(0, limit).map(course => `<article class="card"><div class="cover" data-type="${course.type}"><span>JOANN TOEIC / ${course.type}</span><strong>${tiers[course.level]}</strong></div><div class="card-body"><h3>${course.title}</h3><p>${course.lessons[0]} · ${course.lessons[course.lessons.length - 2]}</p><span class="meta">${course.lessons.length}강 · ${course.days}일</span><div class="pricing"><strong>${won(course.price)}</strong><button class="button light" data-detail="${course.id}">강의 상세</button></div></div></article>`).join('') || (foundations.length ? '' : '<p>검색 결과가 없습니다. 다른 점수대나 키워드로 찾아보세요.</p>');
+  const featured = [...foundationCourses, courses[0], courses[5], courses[9], courses[10]];
+  const ordered = level < 0 && type === '전체' && !query ? [...featured, ...matches.filter(course => !featured.includes(course))] : matches;
+  el('course-grid').innerHTML = ordered.slice(0, limit).map(course => `<article class="card"><div class="cover" data-type="${course.type}"${course.start ? ' data-foundation' : ''}><span>JOANN TOEIC / ${course.start ? '기초영문법' : course.type}</span><strong>${course.start ? 'RC' : tiers[course.level]}</strong></div><div class="card-body"><h3>${course.title}</h3><p>${course.lessons[0]} · ${course.lessons[course.lessons.length - 2]}</p><span class="meta">총 ${course.lessons.length}강 · ${course.period || course.days+'일'}</span><div class="pricing"><strong>${won(course.price)}</strong><button class="button light" data-detail="${course.id}">강의 상세</button></div></div></article>`).join('') || '<p>검색 결과가 없습니다. 다른 점수대나 키워드로 찾아보세요.</p>';
   el('more').hidden = ordered.length <= limit;
 }
 el('pack-grid').innerHTML = packs.map(pack => `<article class="pack"><span class="badge">${pack.discount}% 할인</span><h3>${pack.title}</h3><span class="meta">LC + RC · ${pack.days}일</span><s class="old">${won(pack.original)}</s><strong>${won(pack.price)}</strong><button class="button light" data-detail="${pack.id}">패키지 구성</button></article>`).join('');
@@ -53,9 +66,6 @@ function lessonList(item) {
 function benefitsList(item) {
   return item.benefits ? `<section class="course-benefits"><h3>수강생 혜택</h3><ul>${item.benefits.map(benefit => `<li>${benefit}</li>`).join('')}</ul></section>` : '';
 }
-function foundationCard(item) {
-  return `<article class="foundation"><div class="foundation-head"><span class="course-tag">토익 기초반 · RC 문법</span><span class="foundation-count">총 ${item.lessons.length}강</span><h3>${item.title}</h3><div class="foundation-meta"><span>${item.period}</span><strong>${won(item.price)}</strong></div></div><div class="foundation-body"><h4>강의 목차 <span>${item.start}~${item.start + item.lessons.length - 1}강</span></h4>${lessonList(item)}${benefitsList(item)}<a class="button purple" href="#course-${item.id}">강의 상세 보기</a></div></article>`;
-}
 function detail(item) {
   if (dialog.open) dialog.close();
   const route = '#course-' + item.id;
@@ -65,12 +75,31 @@ function renderPage() {
   const hash = location.hash;
   const item = hash.startsWith('#course-') ? product(hash.slice(8)) : null;
   const page = el('course-page');
-  const wasDetail = !page.hidden;
+  const route = hash.slice(1) || 'home';
+  const group = navGroups.find(([, , links]) => links.some(([, key]) => key === route))
+    || (item && navGroups[0]);
   page.hidden = !item;
   el('home').hidden = Boolean(item);
+  updateNavigation(route, group);
   if (!item) {
-    document.title = '조앤 영어학원 | 목표 점수에 맞춘 토익 인강';
-    if (wasDetail) document.getElementById(hash.slice(1) || 'home')?.scrollIntoView();
+    const filter = courseRoutes[route];
+    let view = filter ? 'courses' : route.startsWith('practice') ? 'practice'
+      : ['login','signup','reset','recovery','classroom'].includes(route) ? 'account' : route;
+    const sections = [...document.querySelectorAll('[data-view]')];
+    if (!sections.some(section=>section.dataset.view === view)) view = 'home';
+    for (const section of sections) section.hidden = section.dataset.view !== view;
+    el('subnav').hidden = !group;
+    el('subnav').innerHTML = group ? `<nav class="wrap" aria-label="${group[0]} 소메뉴">${group[2].map(([label,key])=>navLink(label,key,route)).join('')}</nav>` : '';
+    if (filter) {
+      grammarOnly = route === 'grammar';
+      el('courses').querySelector('h2').textContent = filter[2];
+      selectFilters(filter[0], filter[1], true);
+    }
+    if (view === 'practice') renderPractice(route);
+    if (view === 'account') document.dispatchEvent(new CustomEvent('account-route',{detail:route}));
+    const label = group?.[2].find(([, key]) => key === route)?.[0];
+    document.title = label ? label + ' | 조앤 영어학원' : '조앤 영어학원 | 목표 점수에 맞춘 토익 인강';
+    window.scrollTo({top:0,behavior:'instant'});
     return;
   }
   const packageCourse = Boolean(item.included);
@@ -117,7 +146,7 @@ function selectFilters(nextLevel, nextType, move) {
   limit = 6;
   if (move) el('search').value = '';
   render();
-  if (move) el('courses').scrollIntoView();
+
 }
 el('search').addEventListener('input', () => { limit = 6; render(); });
 el('more').addEventListener('click', () => { const oldLimit = limit; limit += 6; render(); el('course-grid').querySelectorAll('button')[oldLimit]?.focus({preventScroll:true}); });
@@ -136,9 +165,16 @@ document.addEventListener('click', event => {
   const target = event.target.closest('button');
   if (!target) return;
   const data = target.dataset;
-  if (data.level !== undefined) { selectFilters(Number(data.level), type); el('levels').querySelector('[aria-pressed=true]').focus(); }
-  if (data.type !== undefined) { selectFilters(level, data.type); el('types').querySelector('[aria-pressed=true]').focus(); }
-  if (data.recommend !== undefined) selectFilters(Number(data.recommend), data.area, true);
+  if (data.level !== undefined) { grammarOnly = false; selectFilters(Number(data.level), type); el('levels').querySelector('[aria-pressed=true]').focus(); }
+  if (data.type !== undefined) { grammarOnly = false; selectFilters(level, data.type); el('types').querySelector('[aria-pressed=true]').focus(); }
+  if (data.recommend !== undefined) {
+    const next = 'toeic-' + parseInt(tiers[Number(data.recommend)],10);
+    if (location.hash === '#'+next) selectFilters(Number(data.recommend), data.area, true);
+    else {
+      window.addEventListener('hashchange', () => selectFilters(Number(data.recommend), data.area, true), {once:true});
+      location.hash = next;
+    }
+  }
   if (data.detail) detail(product(data.detail));
   if (data.sample) sample(product(data.sample));
   if (data.listen) {
@@ -154,10 +190,10 @@ document.addEventListener('click', event => {
   if (data.add) add(product(data.add));
   if (data.remove) { cart = cart.filter(id => id !== data.remove); updateCart(); showCart(); }
   if (data.cart !== undefined) showCart();
-  if (data.browse !== undefined) { dialog.close(); location.hash = '#courses'; el('courses').scrollIntoView(); }
+  if (data.browse !== undefined) { dialog.close(); location.hash = 'courses'; }
   if (data.order !== undefined) modal('수강 신청 안내', `<p>개설 준비 중입니다. 현재 강의는 이 브라우저의 장바구니에 저장되며 결제 및 수강 등록은 개설 후 이용하실 수 있습니다.</p><p class="total"><span>${cart.length}개 상품</span><strong>${won(cart.reduce((sum,id)=>sum+product(id).price,0))}</strong></p><button class="button light" data-cart>장바구니 돌아가기</button>`);
-  if (data.room !== undefined) modal('내 강의실', '<p>수강 개설 준비 중입니다. 등록 전에도 각 강의의 강의 목차과 예제 문제를 확인할 수 있습니다.</p><button class="button purple" data-browse>강의 둘러보기</button>');
-  if (data.about !== undefined) modal('조앤 원장 인사말', letter);
+  
+  if (data.about !== undefined) location.hash = 'letter';
 });
 document.addEventListener('submit', event => {
   if (event.target.id !== 'sample-form') return;
@@ -174,6 +210,49 @@ const letter = `<p>안녕하세요? 조앤 영어학원 원장 조앤입니다.<
 <p>‘영어 공부를 하는데 문법을 꼭 해야 하나’, ‘우리나라가 문법에 쏟은 시간과 비용을 회화에 썼더라면 모든 국민이 영어를 잘했을 텐데’라는 시선에서 자유롭지 못한 것도 사실입니다. 하지만 한국의 교육 환경과 시험 제도의 틀 안에서 피할 수 없는 과정인 만큼, 문법 공부를 하면서 영어 문장의 기본 원리를 익히고 그것을 말과 글로 자유롭게 활용하는 응용력도 함께 기르시길 권해드립니다. 지금은 마음만 먹으면 뛰어난 학습 도구를 활용해 얼마든지 영어 실력을 키울 수 있는 좋은 시대입니다. 어제보다 더 나은 오늘의 나, 더 높은 영어 실력과 각자의 꿈과 비전을 향해 힘차게 나아가시는 여러분이 되시길 진심으로 기대합니다.</p>
 <p>이제는 AI 열풍으로 외국어를 몰라도 소통이 가능하고, 어디를 가더라도 두렵지 않은 시대가 되었습니다. 하지만 세계 공용어인 영어를 유창하게 구사한다면, 아니 유창한 수준까지는 아니더라도 영어를 직접 읽고 이해할 수 있는 힘만 갖추더라도 훨씬 더 넓고 깊은 세상을 경험하실 수 있으며 그 경험은 분명 특별할 것입니다.</p>
 <p>여러분의 영어에 든든한 날개를 달아드리고 싶습니다. 부디 준비해 드린 강의를 잘 활용하셔서 배움의 즐거움을 만끽하는 소중한 시간이 되시길 바랍니다.</p><p>조앤 드림</p>`;
+function navLink(label,key,route) {
+  return `<a href="#${key}"${key === route ? ' aria-current="page"' : ''}>${label}</a>`;
+}
+function updateNavigation(route, group) {
+  el('main-nav').innerHTML = navGroups.map(([label,key,links]) =>
+    `<details class="nav-group"><summary${group?.[1] === key ? ' class="active"' : ''}>${label}</summary><div class="nav-drop">${links.map(([name,path])=>navLink(name,path,route)).join('')}</div></details>`).join('');
+  el('main-nav').classList.remove('nav-open');
+  el('menu-toggle').setAttribute('aria-expanded','false');
+}
+el('menu-toggle').addEventListener('click', () => {
+  const open = el('main-nav').classList.toggle('nav-open');
+  el('menu-toggle').setAttribute('aria-expanded', String(open));
+});
+el('main-nav').addEventListener('click', event => {
+  const current = event.target.closest('details');
+  if (!current) return;
+  el('main-nav').querySelectorAll('details[open]').forEach(group => {
+    if (group !== current || event.target.closest('a')) group.open = false;
+  });
+});
+document.addEventListener('click', event => {
+  if (!event.target.closest('header')) el('main-nav').querySelectorAll('details[open]').forEach(group => { group.open = false; });
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  const open = el('main-nav').querySelector('details[open]');
+  if (open) { open.open = false; open.querySelector('summary').focus(); }
+});
+const roadmap = [
+  ['첫 토익의 기본기','문장 성분과 품사부터 정리하고, LC는 장소와 의문사를 구분하는 연습부터 시작하세요.'],
+  ['파트별 유형 익히기','Part 2 질문·응답과 Part 5 문법을 유형별로 나눈 뒤, 짧은 지문으로 읽기 감각을 키우세요.'],
+  ['실전 풀이 순서 잡기','Part 3·4 질문 미리 읽기와 Part 7 시간 배분을 연습하고, 오답의 근거를 표시하세요.'],
+  ['고난도 유형 좁히기','LC 의도·도표 문제와 RC 복수 지문을 풀며 반복해서 틀리는 유형을 집중 복습하세요.'],
+  ['시험 전 정밀 점검','제한 시간 안에 풀고, 마지막 몇 문제에서 실수하는 원인을 시간·어휘·근거로 분류하세요.']
+];
+el('roadmap-grid').innerHTML = roadmap.map(([title,copy],index)=>`<article class="route-card"><span class="course-tag">${tiers[index]}</span><div><h3>${title}</h3><p>${copy}</p></div><a class="button light" href="#toeic-${parseInt(tiers[index],10)}">강의 보기</a></article>`).join('');
+function renderPractice(route) {
+  const practiceTypes = [['practice-lc','LC','듣기'],['practice-rc','RC','읽기'],['practice-voca','특강','어휘']];
+  el('practice-grid').innerHTML = practiceTypes.filter(([key])=>route === 'practice' || route === key).map(([,type,label]) =>
+    `<article class="practice-card"><h3>${label} 예제</h3><p>${type === 'LC' ? '영어 음성과 대본으로 연습할 수 있습니다.' : '목표 점수별 예제와 정답 해설을 볼 수 있습니다.'}</p><div class="practice-buttons">${tiers.map((tier,index)=>`<button class="button light" data-sample="${courses.find(course=>course.type===type && course.level===index).id}">${tier} 문제 풀기</button>`).join('')}</div></article>`
+  ).join('');
+}
+el('letter-body').innerHTML = letter;
 render();
 updateCart();
 renderPage();
