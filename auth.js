@@ -24,7 +24,7 @@ function renderAccount(mode = location.hash.slice(1)) {
     return;
   }
   const title = accountModes[mode];
-  const email = '<label>이메일<input type="email" name="email" autocomplete="email" required></label>';
+  const email = '<label>이메일<input type="email" name="email" autocomplete="email" placeholder="name@example.com" required></label>';
   const password = '<label>비밀번호<input type="password" name="password" autocomplete="' + (mode === 'login' ? 'current-password' : 'new-password') + '" ' + (mode === 'login' ? '' : 'minlength="8" ') + 'required></label>';
   const alternate = mode === 'signup' ? '<a class="btn dark" href="#login">로그인</a>' : '<a class="btn dark" href="#signup">회원가입</a>';
   const links = `<div class="account-links">${alternate}${mode === 'login' ? '<a href="#reset">비밀번호 찾기</a>' : ''}</div>`;
@@ -135,4 +135,5 @@ document.addEventListener('account-auth-route',()=>window.dispatchEvent(new Even
 updateSavedCourses();
 renderAccount();
 enableAuth();
+
 
