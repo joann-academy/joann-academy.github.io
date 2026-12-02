@@ -17,19 +17,21 @@ const faq = [
 ];
 const el = id => document.getElementById(id);
 el('tracks').innerHTML = trackData.map(([category,title,description,items],i)=> `<article class="panel track"><span class="tag">TRACK 0${i+1} · ${category}</span><h3>${title}</h3><p>${description}</p><ul>${items.map((item,j)=>`<li><span>• ${item}</span><small>${i===0&&j<2?'과정 안내':'순차 오픈 예정'}</small></li>`).join('')}</ul>${i===0?'<a href="#detailed-courses" class="text-link">상세 커리큘럼 보기</a>':''}</article>`).join('');
-el('courses').innerHTML = courses.map((list,i)=> `<article class="panel course"><div class="course-head"><div class="course-top"><span class="tag">토익(TOEIC) 기초반 RC 마스터 과정</span><small>총 8강 구성</small></div><h4>토익 기초영문법 ${i+1}</h4><dl><div><dt>수강 기간</dt><dd>학습기간 1개월 + 복습기간 1개월</dd></div><div><dt>수강료</dt><dd class="price">25만원</dd></div></dl></div><div class="course-body"><h5>강의 목차 (${i*8+1}강 ~ ${i*8+8}강)</h5><ol class="lessons">${list.map((lesson,j)=>`<li><b>${i*8+j+1}강</b><span>${lesson}</span></li>`).join('')}</ol><div class="benefits"><h5>★ 수강생 특전</h5><ul>${benefits.map(item=>`<li><b>✓</b> ${item}</li>`).join('')}</ul></div><button class="btn gold" data-enroll="${i}">토익 기초영문법 ${i+1} 수강 신청하기</button></div></article>`).join('');
+el('courses').innerHTML = courses.map((list,i)=> `<article class="panel course" id="grammar-${i+1}"><div class="course-head"><div class="course-top"><span class="tag">토익(TOEIC) 기초반 RC 마스터 과정</span><small>총 8강 구성</small></div><h4>토익 기초영문법 ${i+1}</h4><dl><div><dt>수강 기간</dt><dd>학습기간 1개월 + 복습기간 1개월</dd></div><div><dt>수강료</dt><dd class="price">25만원</dd></div></dl></div><div class="course-body"><h5>강의 목차 (${i*8+1}강 ~ ${i*8+8}강)</h5><ol class="lessons">${list.map((lesson,j)=>`<li><b>${i*8+j+1}강</b><span>${lesson}</span></li>`).join('')}</ol><div class="benefits"><h5>★ 수강생 특전</h5><ul>${benefits.map(item=>`<li><b>✓</b> ${item}</li>`).join('')}</ul></div><button class="btn gold" data-enroll="${i}">토익 기초영문법 ${i+1} 수강 신청하기</button><button type="button" class="btn dark save-course" data-save-course="${i}" aria-pressed="false">관심 강의 저장</button></div></article>`).join('');
 el('faq-list').innerHTML = faq.map(([q,a],i)=>`<details id="${i===0?'faq-refund':'faq-'+i}"${i===0?' open':''}><summary><b>Q${i+1}</b> ${q}</summary><div><p>${a}</p>${i===2?'<button class="btn dark" data-coach>카카오톡 1:1 코칭</button>':''}</div></details>`).join('');
 const menu = el('menu');
 const nav = el('nav');
 function toggleNav(open) {
   nav.classList.toggle('open',open);
+  menu.setAttribute('aria-label',open?'메뉴 닫기':'메뉴 열기');
   menu.setAttribute('aria-expanded',String(open));
 }
 menu.addEventListener('click',()=>toggleNav(menu.getAttribute('aria-expanded')!=='true'));
 nav.addEventListener('click',event=>{if(event.target.closest('a')) toggleNav(false);});
 const popup = el('popup');
 popup.querySelector('.close').addEventListener('click',()=>popup.close());
-function openPopup(title,content) {
+function openPopup(title,content, kind = '') {
+  popup.dataset.kind = kind;
   el('popup-content').innerHTML = `<h3 id="popup-title">${title}</h3>${content}`;
   popup.showModal();
 }
@@ -37,7 +39,11 @@ document.addEventListener('click',event=>{
   const control = event.target.closest('button');
   if(!control) return;
   if(control.hasAttribute('data-coach')){
-    openPopup('카카오톡 1:1 코칭 & 상담','<p>학습 질문, 커리큘럼 상담, 수강확인증 발급에 대한 안내입니다.</p><p><strong>운영시간</strong> 월~금 10:00~18:00</p><p>카카오톡 채널은 연결 준비 중입니다.</p>');
+    const channel = window.JOANN_AUTH?.kakaoChannel;
+    const channelButton = typeof channel === 'string' && /^https:\/\/pf\.kakao\.com\/[\w/-]+$/.test(channel)
+      ? '<a class="btn kakao" href="' + channel + '">카카오톡 채널 연결</a>'
+      : '<button class="btn kakao" type="button" disabled>카카오톡 채널 연결 (추후 링크 연동)</button>';
+    openPopup('카카오톡 1:1 코칭 & 상담','<p>학습 질문, 커리큘럼 상담, 수강확인증 발급 요청 모두<br>카카오톡 1:1 채팅으로 편하게 문의해주세요!</p><div class="coach-hours"><strong>운영시간</strong><span>월 ~ 금 10:00 AM ~ 6:00 PM</span></div><p class="coach-note">주말 및 공휴일 문의는 다음 영업일에 순차 답변드립니다.</p>'+channelButton,'coach');
   } else if(control.dataset.enroll!==undefined){
     openPopup('강의 수강 신청',`<p>선택하신 과정의 수강 신청 안내입니다.</p><label for="enroll-course">선택 과정</label><select id="enroll-course">${courses.map((_,i)=>`<option${i===Number(control.dataset.enroll)?' selected':''}>토익 기초영문법 ${i+1} (학습 1개월+복습 1개월 / 25만원)</option>`).join('')}</select><p>온라인 접수와 결제는 개설 준비 중입니다.</p>`);
   } else if(control.dataset.info){
