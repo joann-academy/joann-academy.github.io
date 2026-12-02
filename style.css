@@ -4,11 +4,12 @@
 .header{position:relative}
 .header-actions{display:flex;align-items:center;gap:7px;flex-shrink:0}
 .header-actions .btn{min-height:38px;padding:6px 12px;border-radius:9px;font-size:.8rem}
-.member-login{background:#1c2029;border-color:#414650;color:#f5f6fa}
+
 .member-classroom{background:#302818;border-color:#947337;color:#ffdc78}
 @media(max-width:1150px){.header{gap:10px}.header nav{gap:10px}}
 @media(max-width:950px){.header .menu{display:block}.header nav{display:none;position:absolute;top:100%;left:0;right:0;background:#111318;padding:8px 16px;border:1px solid var(--line);border-radius:12px}.header nav.open{display:grid}.header nav a{padding:9px}}
 @media(max-width:590px){.header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;padding-block:8px}.header .brand{grid-column:1;grid-row:1}.header .menu{grid-column:2;grid-row:1}.header-actions{grid-column:1/-1;justify-content:center;gap:5px}.header-actions .btn{min-height:34px;padding:5px 8px;font-size:.73rem}}
 .account-box #auth-form{gap:8px}.account-box fieldset{display:grid;gap:12px;min-width:0;border:0;margin:0;padding:0}.account-box fieldset input{min-height:44px}.account-box fieldset .btn{margin-top:2px}.account-box fieldset:disabled .btn{opacity:.65;cursor:default}.account-box #auth-unavailable{font-size:.88rem;margin:0}.account-box .account-links{align-items:center;margin-top:10px}.account-links .btn{min-height:40px;padding-inline:18px}
-.member-signup{background:#292619;border-color:#685938;color:#f7d984}@media(max-width:590px){.header-actions .btn{padding-inline:6px;font-size:.71rem}}@media(max-width:360px){.header-actions{gap:4px}.header-actions .btn{padding-inline:4px;font-size:.67rem}}@media(min-width:951px) and (max-width:1050px){.header nav{gap:7px}.header nav a{font-size:.8rem}.header-actions .btn{padding-inline:8px}}
+.member-login,.member-signup{background:#292619;border-color:#685938;color:#f7d984}@media(max-width:590px){.header-actions .btn{padding-inline:6px;font-size:.71rem}}@media(max-width:360px){.header-actions{gap:4px}.header-actions .btn{padding-inline:4px;font-size:.67rem}}@media(min-width:951px) and (max-width:1050px){.header nav{gap:7px}.header nav a{font-size:.8rem}.header-actions .btn{padding-inline:8px}}
 .account-page{max-width:560px}.account-box{border-color:#f3c74629;box-shadow:0 16px 48px #0004}.account-box label{font-size:.9rem;font-weight:700}.account-box input{margin-top:5px;padding-inline:12px}.account-box input:disabled{opacity:1;color:var(--text)}.account-box fieldset:disabled .btn{opacity:1}.account-box .account-links{border-top:1px solid var(--line);padding-top:14px;justify-content:space-between}
+
