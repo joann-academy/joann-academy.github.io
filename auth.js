@@ -30,7 +30,7 @@ function renderAccount(mode = location.hash.slice(1)) {
   const links = `<div class="account-links">${alternate}${mode === 'login' ? '<a href="#reset">비밀번호 찾기</a>' : ''}</div>`;
   const formFields = mode === 'recovery' ? password : email + (mode === 'reset' ? '' : password);
   const unavailable = !authClient;
-  const form = `<form id="auth-form" data-mode="${mode}"><fieldset${unavailable ? ' disabled aria-describedby="auth-unavailable"' : ''} aria-label="${title}">${formFields}<button class="btn gold" type="submit">${mode === 'reset' ? '재설정 메일 보내기' : title}</button></fieldset>${unavailable ? '<p id="auth-unavailable">회원 서비스는 연결 준비 중입니다.</p>' : ''}<p id="auth-status" role="status"></p></form>`;
+  const form = `<form id="auth-form" data-mode="${mode}"><fieldset${unavailable ? ' disabled' : ''} aria-label="${title}">${formFields}<button class="btn gold" type="submit">${mode === 'reset' ? '재설정 메일 보내기' : title}</button></fieldset><p id="auth-status" role="status"></p></form>`;
   const savedItems = [...savedCourses].sort().map(index =>
     `<li><a href="#grammar-${index + 1}">토익 기초영문법 ${index + 1}<small>총 8강 · 강의 목차 보기</small></a><button type="button" data-remove-course="${index}" aria-label="기초영문법 ${index+1} 관심 강의 삭제">삭제</button></li>`).join('');
   const classroom = `<div class="room-panel"><h2>수강 중인 강의</h2><p>등록된 강의가 없습니다. 온라인 수강 등록은 개설 준비 중입니다.</p></div><div class="room-panel"><h2>관심 강의</h2><p>관심 강의는 이 브라우저에 저장됩니다.</p>${savedItems ? '<ul class="saved-list">'+savedItems+'</ul>' : '<a class="btn dark" href="#detailed-courses">강의 둘러보기</a>'}</div>${authSession ? '<button class="btn dark" id="sign-out">로그아웃</button><p id="auth-status" role="status"></p>' : ''}`;
