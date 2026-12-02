@@ -29,6 +29,18 @@ const courseRows = [
 const courses = courseRows.map(([level, type, title, price, days, outline], index) => ({
   id: 'c' + (index + 1), level, type, title, price, days, lessons: outline.split('|')
 }));
+const grammarBenefits = ['수업자료 PDF', '토익 주제별 어휘 자료', '토익 빈출 다의어 자료', '토익 유형 변형 Part 5·6 연습자료', '카카오톡 1:1 코칭 (월~금 오전 10시~오후 6시)'];
+const foundationCourses = [
+  ['g1', 1, '토익 RC의 시작, 8품사와 문장성분|문장의 5형식 (1·2형식)|문장의 5형식 (3~5형식)|품사 결정과 토익 기초 어휘|문장 구조와 주어·동사의 수 일치|문장 구조와 주어·동사의 태|문장 구조와 주어·동사의 시제|준동사 비교, 부정사와 동명사'],
+  ['g2', 9, '분사|접속사·접속부사·전치사의 구분|관계사|명사·한정사·부정대명사|대명사 핵심|형용사·부사 핵심|비교구문|전치사']
+].map(([id, start, topics], index) => ({
+  id, start, level: 0, type: 'RC', title: '토익 기초영문법 ' + (index + 1),
+  price: 250000, period: '학습 1개월 + 복습 1개월', lessons: topics.split('|'), benefits: grammarBenefits,
+  summary: index === 0
+    ? '8품사와 문장 성분부터 시작해 5형식, 수 일치, 태, 시제와 준동사까지 토익 RC의 기초를 다집니다.'
+    : '분사와 관계사부터 품사별 핵심과 비교구문까지, 기초영문법 1에서 배운 문장 구조를 토익 RC 문제에 적용합니다.'
+}));
+
 const packRows = [['첫 토익 스타트',1,2,198000],['유형 완성',5,6,248000],['실전 빌드업',10,11,288000],['고득점 공략',15,16,348000],['최상위 실전',20,21,396000]];
 const packs = packRows.map(([name, lc, rc, price], level) => {
   const included = [courses[lc - 1], courses[rc - 1]];

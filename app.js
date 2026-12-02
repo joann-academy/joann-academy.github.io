@@ -1,6 +1,6 @@
 const el = id => document.getElementById(id);
 const won = value => value.toLocaleString('ko-KR') + '원';
-const products = [...courses, ...packs];
+const products = [...foundationCourses, ...courses, ...packs];
 const product = id => products.find(item => item.id === id);
 const types = ['전체', 'LC', 'RC', '특강'];
 const dialog = el('modal');
@@ -23,16 +23,20 @@ function message(text) {
 }
 function render() {
   const query = el('search').value.trim().toLowerCase();
-  const matches = courses.filter(course => (level < 0 || course.level === level)
+  const matches = [...foundationCourses, ...courses].filter(course => (level < 0 || course.level === level)
     && (type === '전체' || course.type === type)
     && query.split(/\s+/).every(word => [course.title, course.type, tiers[course.level], ...course.lessons].join(' ').toLowerCase().includes(word)));
   el('levels').innerHTML = ['전체 강의', ...tiers.map((tier, index) => tier + ' ' + levelNames[index])].map((label, index) =>
     `<button data-level="${index - 1}" aria-pressed="${level === index - 1}">${label}</button>`).join('');
   el('types').innerHTML = types.map(label => `<button data-type="${label}" aria-pressed="${type === label}">${label}</button>`).join('');
   el('results').textContent = '강의 ' + matches.length + '개';
+  const foundations = matches.filter(course => course.start);
+  el('foundation-grid').hidden = foundations.length === 0;
+  el('foundation-grid').innerHTML = foundations.map(foundationCard).join('');
+  const regularMatches = matches.filter(course => !course.start);
   const featured = [courses[0], courses[5], courses[9], courses[10], courses[14], courses[21]];
-  const ordered = level < 0 && type === '전체' && !query ? [...featured, ...matches.filter(course => !featured.includes(course))] : matches;
-  el('course-grid').innerHTML = ordered.slice(0, limit).map(course => `<article class="card"><div class="cover" data-type="${course.type}"><span>JOANN TOEIC / ${course.type}</span><strong>${tiers[course.level]}</strong></div><div class="card-body"><h3>${course.title}</h3><p>${course.lessons[0]} · ${course.lessons[course.lessons.length - 2]}</p><span class="meta">${course.lessons.length}차시 · ${course.days}일</span><div class="pricing"><strong>${won(course.price)}</strong><button class="button light" data-detail="${course.id}">강의 상세</button></div></div></article>`).join('') || '<p>검색 결과가 없습니다. 다른 점수대나 키워드로 찾아보세요.</p>';
+  const ordered = level < 0 && type === '전체' && !query ? [...featured, ...regularMatches.filter(course => !featured.includes(course))] : regularMatches;
+  el('course-grid').innerHTML = ordered.slice(0, limit).map(course => `<article class="card"><div class="cover" data-type="${course.type}"><span>JOANN TOEIC / ${course.type}</span><strong>${tiers[course.level]}</strong></div><div class="card-body"><h3>${course.title}</h3><p>${course.lessons[0]} · ${course.lessons[course.lessons.length - 2]}</p><span class="meta">${course.lessons.length}강 · ${course.days}일</span><div class="pricing"><strong>${won(course.price)}</strong><button class="button light" data-detail="${course.id}">강의 상세</button></div></div></article>`).join('') || (foundations.length ? '' : '<p>검색 결과가 없습니다. 다른 점수대나 키워드로 찾아보세요.</p>');
   el('more').hidden = ordered.length <= limit;
 }
 el('pack-grid').innerHTML = packs.map(pack => `<article class="pack"><span class="badge">${pack.discount}% 할인</span><h3>${pack.title}</h3><span class="meta">LC + RC · ${pack.days}일</span><s class="old">${won(pack.original)}</s><strong>${won(pack.price)}</strong><button class="button light" data-detail="${pack.id}">패키지 구성</button></article>`).join('');
@@ -43,16 +47,51 @@ function modal(title, content) {
   dialog.scrollTop = 0;
   el('close').focus();
 }
-function detail(item) {
-  const details = item.included
-    ? `<p>개별 강의 합계 ${won(item.original)}에서 <strong>${won(item.original - item.price)} 할인</strong></p><h3>포함 강의</h3><ul>${item.included.map(course => `<li><button class="button light" data-detail="${course.id}">${course.title}</button></li>`).join('')}</ul>`
-    : `<p>${tiers[item.level]} 목표 · ${item.type} · ${item.lessons.length}차시</p><h3>차시별 커리큘럼</h3><ol>${item.lessons.map(lesson => '<li>' + lesson + '</li>').join('')}</ol>`;
-  modal(item.title, details + `<p class="total"><span>수강료 · ${item.days}일</span><strong>${won(item.price)}</strong></p><div class="dialog-actions">${item.included ? '' : `<button class="button light" data-sample="${item.id}">예제 문제 풀기</button>`}<button class="button purple" data-add="${item.id}">장바구니 담기</button></div>`);
+function lessonList(item) {
+  return `<ol class="lesson-list" start="${item.start || 1}">${item.lessons.map((lesson, index) => `<li><span class="lesson-number">${(item.start || 1) + index}강</span><span>${lesson}</span></li>`).join('')}</ol>`;
 }
+function benefitsList(item) {
+  return item.benefits ? `<section class="course-benefits"><h3>수강생 혜택</h3><ul>${item.benefits.map(benefit => `<li>${benefit}</li>`).join('')}</ul></section>` : '';
+}
+function foundationCard(item) {
+  return `<article class="foundation"><div class="foundation-head"><span class="course-tag">토익 기초반 · RC 문법</span><span class="foundation-count">총 ${item.lessons.length}강</span><h3>${item.title}</h3><div class="foundation-meta"><span>${item.period}</span><strong>${won(item.price)}</strong></div></div><div class="foundation-body"><h4>강의 목차 <span>${item.start}~${item.start + item.lessons.length - 1}강</span></h4>${lessonList(item)}${benefitsList(item)}<a class="button purple" href="#course-${item.id}">강의 상세 보기</a></div></article>`;
+}
+function detail(item) {
+  if (dialog.open) dialog.close();
+  const route = '#course-' + item.id;
+  if (location.hash !== route) location.hash = route;
+}
+function renderPage() {
+  const hash = location.hash;
+  const item = hash.startsWith('#course-') ? product(hash.slice(8)) : null;
+  const page = el('course-page');
+  const wasDetail = !page.hidden;
+  page.hidden = !item;
+  el('home').hidden = Boolean(item);
+  if (!item) {
+    document.title = '조앤 영어학원 | 목표 점수에 맞춘 토익 인강';
+    if (wasDetail) document.getElementById(hash.slice(1) || 'home')?.scrollIntoView();
+    return;
+  }
+  const packageCourse = Boolean(item.included);
+  const area = packageCourse ? 'LC + RC' : item.type;
+  const duration = item.period || item.days + '일';
+  const quantity = packageCourse ? '강의 ' + item.included.length + '개' : '총 ' + item.lessons.length + '강';
+  const description = item.summary || (packageCourse
+    ? '같은 목표 점수의 LC와 RC를 함께 준비할 수 있는 통합 과정입니다.'
+    : item.lessons.slice(0, 3).join(' · '));
+  const outline = packageCourse ? `<div class="included-courses">${item.included.map(course => `<a href="#course-${course.id}" class="included"><span class="course-tag">${course.type}</span><strong>${course.title}</strong><span>총 ${course.lessons.length}강 · 상세 보기</span></a>`).join('')}</div>` : lessonList(item);
+  const discount = packageCourse ? `<p class="purchase-discount"><s>${won(item.original)}</s><strong>${won(item.original-item.price)} 절약</strong></p>` : '';
+  document.title = item.title + ' | 조앤 영어학원';
+  page.innerHTML = `<section class="detail-hero" data-area="${area}"><div class="wrap detail-intro"><a class="detail-back" href="${packageCourse ? '#packages' : '#courses'}">${packageCourse ? '통합 패키지' : '전체 강의'}</a><p class="eyebrow">JOANN TOEIC · ${area}</p><h1 tabindex="-1">${item.title}</h1><p class="detail-description">${description}</p><div class="detail-tags"><span>${tiers[item.level]} 목표</span><span>${quantity}</span><span>${duration}</span></div></div></section><div class="wrap detail-content"><section class="outline-panel"><h2>${packageCourse ? '포함 강의' : '강의 목차'}</h2>${outline}${benefitsList(item)}</section><aside class="purchase"><p class="eyebrow">수강 안내</p><h2>${item.title}</h2><dl><div><dt>수강 기간</dt><dd>${duration}</dd></div><div><dt>강의 구성</dt><dd>${area} · ${quantity}</dd></div></dl><div class="purchase-price"><span>수강료</span><strong>${won(item.price)}</strong></div>${discount}<button class="button purple" data-add="${item.id}">장바구니 담기</button>${packageCourse ? '' : `<button class="button light" data-sample="${item.id}">예제 문제 풀기</button>`}</aside></div>`;
+  window.scrollTo({top: 0, behavior: 'instant'});
+  page.querySelector('h1').focus({preventScroll:true});
+}
+window.addEventListener('hashchange', renderPage);
 function sample(item, options = {}) {
   const [prompt, choices, correct, explanation] = samples[item.type][item.level];
   const listening = item.type === 'LC';
-  modal('예제 문제 · ' + item.title, `<p>${listening ? '다음 음성을 듣고 가장 알맞은 답을 고르세요.' : prompt}</p>${listening ? '<button class="button light" data-listen="' + item.id + '">예문 음성 재생</button><details><summary>영어 대본 보기</summary><p>' + prompt + '</p></details>' : ''}<form id="sample-form" data-id="${item.id}"><fieldset><legend>보기</legend>${choices.map((choice, index) => `<label><input required type="radio" name="choice" value="${index}" ${options.answer === index ? 'checked' : ''}> ${choice}</label>`).join('')}</fieldset><div class="dialog-actions"><button class="button purple" type="submit">정답 확인</button><button class="button light" type="button" data-detail="${item.id}">커리큘럼 보기</button></div><div id="feedback" role="status">${options.answer === undefined ? '' : `<p><strong>${options.answer === correct ? '정답입니다.' : '정답은 ' + (correct + 1) + '번입니다.'}</strong> ${explanation}</p>`}</div></form>`);
+  modal('예제 문제 · ' + item.title, `<p>${listening ? '다음 음성을 듣고 가장 알맞은 답을 고르세요.' : prompt}</p>${listening ? '<button class="button light" data-listen="' + item.id + '">예문 음성 재생</button><details><summary>영어 대본 보기</summary><p>' + prompt + '</p></details>' : ''}<form id="sample-form" data-id="${item.id}"><fieldset><legend>보기</legend>${choices.map((choice, index) => `<label><input required type="radio" name="choice" value="${index}" ${options.answer === index ? 'checked' : ''}> ${choice}</label>`).join('')}</fieldset><div class="dialog-actions"><button class="button purple" type="submit">정답 확인</button><button class="button light" type="button" data-detail="${item.id}">강의 목차 보기</button></div><div id="feedback" role="status">${options.answer === undefined ? '' : `<p><strong>${options.answer === correct ? '정답입니다.' : '정답은 ' + (correct + 1) + '번입니다.'}</strong> ${explanation}</p>`}</div></form>`);
 }
 function showCart() {
   const items = cart.map(product);
@@ -115,9 +154,9 @@ document.addEventListener('click', event => {
   if (data.add) add(product(data.add));
   if (data.remove) { cart = cart.filter(id => id !== data.remove); updateCart(); showCart(); }
   if (data.cart !== undefined) showCart();
-  if (data.browse !== undefined) { dialog.close(); el('courses').scrollIntoView(); }
+  if (data.browse !== undefined) { dialog.close(); location.hash = '#courses'; el('courses').scrollIntoView(); }
   if (data.order !== undefined) modal('수강 신청 안내', `<p>개설 준비 중입니다. 현재 강의는 이 브라우저의 장바구니에 저장되며 결제 및 수강 등록은 개설 후 이용하실 수 있습니다.</p><p class="total"><span>${cart.length}개 상품</span><strong>${won(cart.reduce((sum,id)=>sum+product(id).price,0))}</strong></p><button class="button light" data-cart>장바구니 돌아가기</button>`);
-  if (data.room !== undefined) modal('내 강의실', '<p>수강 개설 준비 중입니다. 등록 전에도 각 강의의 차시별 커리큘럼과 예제 문제를 확인할 수 있습니다.</p><button class="button purple" data-browse>강의 둘러보기</button>');
+  if (data.room !== undefined) modal('내 강의실', '<p>수강 개설 준비 중입니다. 등록 전에도 각 강의의 강의 목차과 예제 문제를 확인할 수 있습니다.</p><button class="button purple" data-browse>강의 둘러보기</button>');
   if (data.about !== undefined) modal('조앤 원장 인사말', letter);
 });
 document.addEventListener('submit', event => {
@@ -137,3 +176,4 @@ const letter = `<p>안녕하세요? 조앤 영어학원 원장 조앤입니다.<
 <p>여러분의 영어에 든든한 날개를 달아드리고 싶습니다. 부디 준비해 드린 강의를 잘 활용하셔서 배움의 즐거움을 만끽하는 소중한 시간이 되시길 바랍니다.</p><p>조앤 드림</p>`;
 render();
 updateCart();
+renderPage();
