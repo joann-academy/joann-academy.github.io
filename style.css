@@ -4,7 +4,7 @@
 .header{position:relative}
 .header-actions{display:flex;align-items:center;gap:7px;flex-shrink:0}
 .header-actions .btn{min-height:38px;padding:6px 12px;border-radius:9px;font-size:.8rem}
-.member-login{background:#1c2029;border-color:#414650;color:#f5f6fa}
+
 .member-classroom{background:#302818;border-color:#947337;color:#ffdc78}
 @media(max-width:1150px){.header{gap:10px}.header nav{gap:10px}}
 @media(max-width:950px){.header .menu{display:block}.header nav{display:none;position:absolute;top:100%;left:0;right:0;background:#111318;padding:8px 16px;border:1px solid var(--line);border-radius:12px}.header nav.open{display:grid}.header nav a{padding:9px}}
