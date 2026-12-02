@@ -10,7 +10,7 @@ const initialAuthMode = new URLSearchParams(location.search).get('auth');
 const accountModes = {login:'로그인', signup:'회원가입', reset:'비밀번호 재설정', recovery:'새 비밀번호 설정', classroom:'내 강의실'};
 
 function updateAccountLink() {
-  accountLink.hidden = Boolean(authSession);
+  accountLink.hidden = Boolean(authSession); document.getElementById("signup-link").hidden = Boolean(authSession);
 }
 
 function renderAccount(mode = location.hash.slice(1)) {
@@ -24,16 +24,17 @@ function renderAccount(mode = location.hash.slice(1)) {
     return;
   }
   const title = accountModes[mode];
-  const blocked = '<p>이메일 로그인과 회원가입은 연결 준비 중입니다. 관심 강의는 내 강의실에서 확인할 수 있습니다.</p><a class="btn dark" href="#classroom">내 강의실 보기</a>';
   const email = '<label>이메일<input type="email" name="email" autocomplete="email" required></label>';
   const password = '<label>비밀번호<input type="password" name="password" autocomplete="' + (mode === 'login' ? 'current-password' : 'new-password') + '" ' + (mode === 'login' ? '' : 'minlength="8" ') + 'required></label>';
-  const links = '<div class="account-links"><a href="#login">로그인</a><a href="#signup">회원가입</a><a href="#reset">비밀번호 찾기</a></div>';
+  const alternate = mode === 'signup' ? '<a class="btn dark" href="#login">로그인</a>' : '<a class="btn dark" href="#signup">회원가입</a>';
+  const links = `<div class="account-links">${alternate}${mode === 'login' ? '<a href="#reset">비밀번호 찾기</a>' : ''}</div>`;
   const formFields = mode === 'recovery' ? password : email + (mode === 'reset' ? '' : password);
-  const form = `<form id="auth-form" data-mode="${mode}">${formFields}<button class="btn gold" type="submit">${mode === 'reset' ? '재설정 메일 보내기' : title}</button><p id="auth-status" role="status"></p></form>`;
+  const unavailable = !authClient;
+  const form = `<form id="auth-form" data-mode="${mode}"><fieldset${unavailable ? ' disabled aria-describedby="auth-unavailable"' : ''} aria-label="${title}">${formFields}<button class="btn gold" type="submit">${mode === 'reset' ? '재설정 메일 보내기' : title}</button></fieldset>${unavailable ? '<p id="auth-unavailable">회원 서비스는 연결 준비 중입니다.</p>' : ''}<p id="auth-status" role="status"></p></form>`;
   const savedItems = [...savedCourses].sort().map(index =>
     `<li><a href="#grammar-${index + 1}">토익 기초영문법 ${index + 1}<small>총 8강 · 강의 목차 보기</small></a><button type="button" data-remove-course="${index}" aria-label="기초영문법 ${index+1} 관심 강의 삭제">삭제</button></li>`).join('');
   const classroom = `<div class="room-panel"><h2>수강 중인 강의</h2><p>등록된 강의가 없습니다. 온라인 수강 등록은 개설 준비 중입니다.</p></div><div class="room-panel"><h2>관심 강의</h2><p>관심 강의는 이 브라우저에 저장됩니다.</p>${savedItems ? '<ul class="saved-list">'+savedItems+'</ul>' : '<a class="btn dark" href="#detailed-courses">강의 둘러보기</a>'}</div>${authSession ? '<button class="btn dark" id="sign-out">로그아웃</button><p id="auth-status" role="status"></p>' : ''}`;
-  const content = mode === 'classroom' ? classroom : !authClient ? blocked
+  const content = mode === 'classroom' ? classroom
     : mode === 'recovery' && !recoveryReady ? '<p>재설정 링크를 확인할 수 없습니다. 이메일로 다시 요청해 주세요.</p>' : form;
   accountPanel.innerHTML = `<div class="account-box"><p class="eyebrow">JOANN ENGLISH</p><h1>${title}</h1>${content}${authSession ? '' : links}</div>`;
 }
@@ -69,8 +70,9 @@ window.addEventListener('hashchange',()=>{
   }
 });
 accountPanel.addEventListener('submit', async event => {
-  if (event.target.id !== 'auth-form' || !authClient) return;
+  if (event.target.id !== 'auth-form') return;
   event.preventDefault();
+  if (!authClient) return;
   const form = event.target;
   const action = form.dataset.mode;
   const fields = new FormData(form);
@@ -133,3 +135,4 @@ document.addEventListener('account-auth-route',()=>window.dispatchEvent(new Even
 updateSavedCourses();
 renderAccount();
 enableAuth();
+
