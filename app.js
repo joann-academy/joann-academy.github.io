@@ -7,6 +7,7 @@ const navGroups = [
   ['토익 강의', 'courses', [['전체 강의','courses'],['기초영문법','grammar'],['600+ 입문','toeic-600'],['700+ 기본','toeic-700'],['800+ 중급','toeic-800'],['900+ 고득점','toeic-900'],['950+ 최상위','toeic-950'],['LC 듣기','lc'],['RC 읽기','rc'],['어휘·모의고사','special']]],
   ['통합 패키지','packages',[['패키지 비교','packages'],...packs.map(pack=>[pack.title,'course-'+pack.id])]],
   ['학습 지원','roadmap',[['목표 점수별 로드맵','roadmap'],['레벨 진단','diagnosis'],['무료 연습 전체','practice'],['LC 듣기 연습','practice-lc'],['RC 읽기 연습','practice-rc'],['어휘 연습','practice-voca']]],
+  ['토익 자료실','test-format',[['시험 구성·파트별 가이드','test-format'],['2주·4주 학습 플래너','planner'],['상황별 핵심 어휘','vocab'],['공식 시험 일정·접수','exam']]],
   ['학원 소개','about',[['조앤 영어학원','about'],['원장 인사말','letter'],['1:1 코칭','coach']]],
   ['수강 안내','guide',[['수강 신청 안내','guide'],['자주 묻는 질문','faq'],['내 강의실','classroom']]]
 ];
@@ -83,7 +84,7 @@ function renderPage() {
   updateNavigation(route, group);
   if (!item) {
     const filter = courseRoutes[route];
-    let view = filter ? 'courses' : route.startsWith('practice') ? 'practice'
+    let view = filter ? 'courses' : ['practice','practice-lc','practice-rc','practice-voca'].includes(route) ? 'practice'
       : ['login','signup','reset','recovery','classroom'].includes(route) ? 'account' : route;
     const sections = [...document.querySelectorAll('[data-view]')];
     if (!sections.some(section=>section.dataset.view === view)) view = 'home';
@@ -96,6 +97,7 @@ function renderPage() {
       selectFilters(filter[0], filter[1], true);
     }
     if (view === 'practice') renderPractice(route);
+    if (view === 'planner') renderPlanner();
     if (view === 'account') document.dispatchEvent(new CustomEvent('account-route',{detail:route}));
     const label = group?.[2].find(([, key]) => key === route)?.[0];
     document.title = label ? label + ' | 조앤 영어학원' : '조앤 영어학원 | 목표 점수에 맞춘 토익 인강';
@@ -116,7 +118,14 @@ function renderPage() {
   window.scrollTo({top: 0, behavior: 'instant'});
   page.querySelector('h1').focus({preventScroll:true});
 }
-window.addEventListener('hashchange', renderPage);
+window.addEventListener('hashchange', () => {
+  renderPage();
+  const heading = document.querySelector('[data-view]:not([hidden]) h2, [data-view]:not([hidden]) h1');
+  if (heading && el('course-page').hidden) {
+    heading.tabIndex = -1;
+    heading.focus({preventScroll:true});
+  }
+});
 function sample(item, options = {}) {
   const [prompt, choices, correct, explanation] = samples[item.type][item.level];
   const listening = item.type === 'LC';
@@ -252,6 +261,43 @@ function renderPractice(route) {
     `<article class="practice-card"><h3>${label} 예제</h3><p>${type === 'LC' ? '영어 음성과 대본으로 연습할 수 있습니다.' : '목표 점수별 예제와 정답 해설을 볼 수 있습니다.'}</p><div class="practice-buttons">${tiers.map((tier,index)=>`<button class="button light" data-sample="${courses.find(course=>course.type===type && course.level===index).id}">${tier} 문제 풀기</button>`).join('')}</div></article>`
   ).join('');
 }
+const partGuide = [
+  ['사진 묘사',6,'사람의 동작과 사물의 위치를 나눠 들으세요.'],
+  ['질문·응답',25,'첫 의문사를 잡고 직접 답하지 않는 응답도 복습하세요.'],
+  ['짧은 대화',39,'대화의 목적과 다음 행동을 구분하세요.'],
+  ['담화 이해',30,'화자의 목적을 파악하고 시간·장소·조건 변경을 표시하세요.'],
+  ['문장 빈칸',30,'빈칸 앞뒤 구조를 보고 품사와 의미 중 무엇을 묻는지 판단하세요.'],
+  ['문단 빈칸',16,'앞뒤 문장의 연결 관계와 문서의 목적을 확인하세요.'],
+  ['독해',54,'질문에 나온 이름·시간·조건을 지문과 대조하세요.']
+];
+el('format-rows').innerHTML = partGuide.map(([type,count,tip], index)=>`<tr><th scope="row">Part ${index+1}</th><td>${type} · ${count}문항</td><td>${tip}</td></tr>`).join('');
+const weeklyPlans = {
+  2: [['빈출 유형과 약점 확인','Part 2 질문·응답 10문제 풀기','Part 5 문법·어휘 15문제 풀기','Part 7 단일 지문 2세트 읽기','틀린 문제의 이유 한 줄씩 기록하기'],['시간 안에 실전 풀이','Part 3·4 대화와 담화 각각 2세트 풀기','Part 6과 복수 지문을 시간 재고 풀기','LC·RC 실전 세트 풀기','오답과 시간 배분 최종 점검하기']],
+  4: [['문장과 듣기의 기본기','품사와 문장 성분 정리하기','Part 1 사진 묘사 6문제 풀기','Part 2 의문사 질문 10문제 풀기','틀린 표현 5개 복습하기'],['유형별 문제에 적용','Part 5 품사·수 일치 15문제 풀기','Part 2 우회 응답 10문제 풀기','Part 6 문단 빈칸 2세트 풀기','오답을 문법·어휘·해석으로 나누기'],['실전 감각 만들기','Part 3·4에서 목적과 다음 행동 찾기','Part 7 단일 지문을 시간 재고 풀기','복수 지문에서 시간과 조건 대조하기','반복해서 틀린 유형 2개 다시 풀기'],['시간 배분과 최종 복습','LC·RC 실전 세트를 제한 시간 안에 풀기','문제를 건너뛸 기준 정하기','오답과 자주 헷갈린 어휘 복습하기','시험 일정과 준비물 확인하기']]
+};
+function renderPlanner() {
+  const weeks = el('planner-period').value;
+  el('planner-grid').innerHTML = weeklyPlans[weeks].map(([title,...steps],index)=>`<article class="practice-card"><h3>${index+1}주차 · ${title}</h3>${steps.map((step,item)=>{
+    const key = `joann-plan-${weeks}-${index}-${item}`;
+    let checked = false;
+    try { checked = localStorage.getItem(key) === '1'; } catch {}
+    return `<label class="plan-step"><input type="checkbox" data-plan="${key}"${checked ? ' checked' : ''}><span>${step}</span></label>`;
+  }).join('')}</article>`).join('');
+}
+el('planner-period').addEventListener('change',renderPlanner);
+el('planner-print').addEventListener('click',()=>window.print());
+el('planner-grid').addEventListener('change',event=>{
+  const key = event.target.dataset.plan;
+  if (key) {
+    try { localStorage.setItem(key,event.target.checked ? '1' : '0'); } catch {}
+  }
+});
+const words = [
+  ['일정과 회의',[['reschedule','일정을 변경하다','We need to reschedule the training session.'],['tentative','잠정적인','The tentative date is May 12.'],['venue','행사 장소','The venue is close to the station.'],['attend','참석하다','All managers will attend the meeting.']]],
+  ['사무실과 채용',[['forward','전달하다','Please forward the message to the team.'],['vacancy','공석','There is a vacancy in the sales department.'],['approve','승인하다','The director approved the proposal.'],['revise','수정하다','Please revise the last paragraph.']]],
+  ['주문과 배송',[['invoice','청구서','The invoice lists all delivery charges.'],['out of stock','재고가 없는','This model is currently out of stock.'],['shipment','배송 물품','Your shipment will arrive on Friday.'],['waive','면제하다','We will waive the delivery fee.']]]
+];
+el('vocab-grid').innerHTML = words.map(([title,entries])=>`<article class="practice-card"><h3>${title}</h3><dl class="word-list">${entries.map(([word,meaning,example])=>`<div><dt>${word}</dt><dd>${meaning}<small>${example}</small></dd></div>`).join('')}</dl></article>`).join('');
 el('letter-body').innerHTML = letter;
 render();
 updateCart();
